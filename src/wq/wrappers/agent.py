@@ -68,6 +68,19 @@ class CallOutcome:
     artifacts: dict = field(default_factory=dict)
 
 
+def _process_env(cfg):
+    """Explicit workspace proxy also applies outside an interactive shell."""
+    env = os.environ.copy()
+    proxy = cfg.get('network', 'proxy_url')
+    if proxy:
+        for key in ('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY',
+                    'http_proxy', 'https_proxy', 'all_proxy'):
+            env[key] = proxy
+        bypass = cfg.get('network', 'no_proxy', default='localhost,127.0.0.1,::1')
+        env['NO_PROXY'] = env['no_proxy'] = bypass
+    return env
+
+
 def _acquire_lock(run_dir: str, name: str):
     util.ensure_dir(run_dir)
     path = os.path.join(run_dir, f"agent-{name}.lock")
@@ -242,7 +255,8 @@ def run_agent(conn, cfg, spec: AgentSpec, prompt_file: str, purpose: str,
             proc = subprocess.Popen(
                 argv, cwd=spec.workdir, stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE if spec.pipe_logs else logf,
-                stderr=subprocess.STDOUT, start_new_session=True)
+                stderr=subprocess.STDOUT, start_new_session=True,
+                env=_process_env(cfg))
         except OSError as e:
             logf.close()
             return blocked("blocked_spawn", f"启动失败: {e}")

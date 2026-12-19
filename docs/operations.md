@@ -21,6 +21,8 @@
 
 分别通过供应商自己的 CLI 完成安装和登录，再核对 `config/profiles.json` 中 argv、模型名称与 timeout。Grok 默认 `~/.grok/bin/grok`，Devin 默认 `~/.local/bin/devin`，Cursor 默认 `~/.local/bin/cursor-agent`，ZCode 默认 `/Applications/ZCode.app`。Cursor 可通过 `WQ_CURSOR_BIN` 指定；ZCode Node 可通过 `WQ_NODE_BIN` 指定。定时器不继承交互 shell 的环境，必要时在自己的 launchd 环境中配置。
 
+需要显式代理时，在工作区 `config.json` 设置 `network.proxy_url`（如 `http://127.0.0.1:7897`）。模型启动器会同时向所有 CLI 子进程传递大小写的 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`；`network.no_proxy` 默认只放行本机地址。后台调度自身的网络访问还需在 launchd 的 `EnvironmentVariables` 中配置相同代理，并重新加载该调度服务。
+
 不应将订阅网页账号视为通用 API 额度。各 CLI 和套餐的可用权限须在自己的账号核实。自定义渠道应实现退出码、JSON 产物及终态校验；只有端口/进程存在不算调用成功。
 
 ## 开启真实研究前的配置

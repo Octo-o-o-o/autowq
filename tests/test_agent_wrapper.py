@@ -3,6 +3,7 @@
 全部用 stub 二进制（tests/fixtures/stub_agent.py）走真实 subprocess 路径，
 不调用任何真实模型。
 """
+import json
 import os
 import subprocess
 import sys
@@ -106,6 +107,26 @@ class TestExecution(unittest.TestCase):
         out = run_agent(self.conn, self.cfg, stub_spec(self.tmp), "p.md", "t", allow=True)
         self.assertEqual(out.status, "succeeded")
         self.assertIn("out/result.json", out.artifacts)
+
+    def test_workspace_proxy_reaches_child_without_shell_configuration(self):
+        from unittest.mock import patch
+        self.cfg.data['network'] = {'proxy_url': 'http://127.0.0.1:7897'}
+        spec = AgentSpec('grok', [sys.executable, '-c',
+            "import json,os; json.dump({k:v for k,v in os.environ.items() "
+            "if k.lower() in ('http_proxy','https_proxy','all_proxy','no_proxy')}, "
+            "open('proxy.json','w'))"], self.tmp, artifacts=['proxy.json'])
+        with patch.dict(os.environ, {'HTTP_PROXY': 'http://stale:1',
+                                     'https_proxy': 'http://stale:2',
+                                     'NO_PROXY': '*'}):
+            out = run_agent(self.conn, self.cfg, spec, 'p.md', 'proxy-test', allow=True)
+        self.assertEqual(out.status, 'succeeded')
+        with open(os.path.join(self.tmp, 'proxy.json')) as handle:
+            env = json.load(handle)
+        for name in ('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY',
+                     'http_proxy', 'https_proxy', 'all_proxy'):
+            self.assertEqual(env[name], 'http://127.0.0.1:7897')
+        self.assertEqual(env['NO_PROXY'], 'localhost,127.0.0.1,::1')
+        self.assertEqual(env['no_proxy'], env['NO_PROXY'])
 
     def test_exit0_but_bad_artifact_fails(self):
         out = run_agent(self.conn, self.cfg, stub_spec(self.tmp, mode="badjson"),
